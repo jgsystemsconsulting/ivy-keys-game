@@ -73,6 +73,7 @@ const state = createInitialState(initialBestStage);
 let outfit = loadOutfit(initialBestStage);
 let savedBest = state.bestStage;
 let boothOpen = false;
+let boardOpen = false;
 const renderer = new GameRenderer(canvas);
 const audio = new GameAudio();
 
@@ -135,6 +136,10 @@ const hud = new GameHud(
       boothOpen = open;
       if (open) clearInputs();
     },
+    onBoardOpenChange: (open) => {
+      boardOpen = open;
+      if (open) clearInputs();
+    },
     onJoystick: (x, y) => {
       audio.unlock();
       joy.x = x;
@@ -165,18 +170,21 @@ function clearInputs(): void {
 window.addEventListener('blur', clearInputs);
 
 window.addEventListener('keydown', (e) => {
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+  const target = e.target as HTMLElement | null;
+  const typing = target?.tagName === 'INPUT' || target?.tagName === 'TEXTAREA';
+  if (!typing && ['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
     e.preventDefault();
   }
   audio.unlock();
-  if (e.code === 'Escape' || e.code === 'KeyP') {
+  if (e.code === 'Escape' || (!typing && e.code === 'KeyP')) {
     if (!e.repeat) {
-      if (boothOpen) hud.toggleBooth(false);
-      else togglePause(state);
+      if (boardOpen && e.code === 'Escape') hud.toggleBoard(false);
+      else if (boothOpen && e.code === 'Escape') hud.toggleBooth(false);
+      else if (!boardOpen && !boothOpen) togglePause(state);
     }
     return;
   }
-  if (boothOpen) return;
+  if (boothOpen || boardOpen) return;
   if (e.code === 'Enter') {
     if (e.repeat) return;
     if (state.mode === 'title') startGame(state);
@@ -219,7 +227,7 @@ canvas.addEventListener('pointermove', (e) => updateAim(e.clientX, e.clientY));
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   audio.unlock();
-  if (boothOpen) return;
+  if (boothOpen || boardOpen) return;
   const pt = updateAim(e.clientX, e.clientY);
   // F-1 fix: tapping/clicking the Dressing Booth alcove opens the booth!
   if (
@@ -272,8 +280,8 @@ function frame(now: number): void {
   pendingPunch = false;
   pendingAdvance = false;
 
-  // F-2 fix: freeze simulation while Dressing Booth modal is open!
-  if (!boothOpen) {
+  // Freeze simulation while Dressing Booth or Leaderboard modal is open!
+  if (!boothOpen && !boardOpen) {
     stepGame(state, input, dt);
     audio.playEvents(state.events);
   }
