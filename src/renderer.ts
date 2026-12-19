@@ -17,28 +17,10 @@ import {
   type ParticleState,
   type PlayerState,
 } from './types.ts';
+import { drawRoomDecor, roomThemeForStage, type RoomTheme } from './rooms.ts';
 
 const INK = '#2f293d';
 const FONT = '"Comic Sans MS", "Chalkboard SE", "Segoe Print", system-ui, sans-serif';
-
-interface RoomTheme {
-  wall: string;
-  stripe: string;
-  floor: string;
-  floorDark: string;
-}
-
-function themeForStage(stage: number): RoomTheme {
-  const idx = Math.floor((Math.max(1, stage) - 1) / 4) % 5;
-  const themes: RoomTheme[] = [
-    { wall: '#fffdf6', stripe: 'rgba(130, 178, 224, 0.22)', floor: '#d3f9d8', floorDark: '#8ce99a' },
-    { wall: '#fff4e6', stripe: 'rgba(255, 169, 77, 0.18)', floor: '#ffec99', floorDark: '#ffd43b' },
-    { wall: '#f3f0ff', stripe: 'rgba(151, 117, 250, 0.16)', floor: '#d0bfff', floorDark: '#b197fc' },
-    { wall: '#fff0f6', stripe: 'rgba(247, 131, 172, 0.16)', floor: '#c3fae8', floorDark: '#63e6be' },
-    { wall: '#e7f5ff', stripe: 'rgba(77, 171, 247, 0.16)', floor: '#ffd8a8', floorDark: '#ffc078' },
-  ];
-  return themes[idx];
-}
 
 export class GameRenderer {
   private ctx: CanvasRenderingContext2D;
@@ -51,7 +33,8 @@ export class GameRenderer {
 
   public render(state: GameState, outfit: OutfitConfig = DEFAULT_OUTFIT): void {
     const ctx = this.ctx;
-    const theme = themeForStage(state.mode === 'title' ? 1 : state.stage);
+    const activeStage = state.mode === 'title' ? 1 : state.stage;
+    const theme = roomThemeForStage(activeStage);
     ctx.save();
 
     if (state.screenShake > 0.2) {
@@ -59,7 +42,7 @@ export class GameRenderer {
       ctx.translate(Math.sin(state.time * 59) * m, Math.cos(state.time * 51) * m * 0.65);
     }
 
-    this.drawRoomBackground(ctx, theme, state.stage);
+    this.drawRoomBackground(ctx, theme, activeStage, state.time);
     if (state.hasBooth || state.mode === 'title') {
       this.drawDressingBooth(ctx);
     }
@@ -101,7 +84,7 @@ export class GameRenderer {
     ctx.restore();
   }
 
-  private drawRoomBackground(ctx: CanvasRenderingContext2D, theme: RoomTheme, stage: number): void {
+  private drawRoomBackground(ctx: CanvasRenderingContext2D, theme: RoomTheme, stage: number, time: number): void {
     // Wall
     ctx.fillStyle = theme.wall;
     ctx.fillRect(0, 0, ARENA.width, ARENA.floorY);
@@ -154,6 +137,9 @@ export class GameRenderer {
       ctx.fill();
       ctx.stroke();
     }
+
+    // Unique room furniture/props for every stage (Lounge, Bathroom, Garden, Shed, etc.)!
+    drawRoomDecor(ctx, stage, time);
 
     // Floor baseboard strip (bottom 144px strictly reserved for below-floor controls!)
     ctx.fillStyle = theme.floor;
@@ -278,7 +264,7 @@ export class GameRenderer {
     ctx.fillStyle = INK;
     ctx.font = `900 12px ${FONT}`;
     ctx.textAlign = 'center';
-    const nextLabel = state.stage >= MAX_STAGE ? 'CROWN!' : `STAGE ${state.stage + 1}`;
+    const nextLabel = state.stage >= MAX_STAGE ? 'CROWN!' : roomThemeForStage(state.stage + 1).name.toUpperCase();
     ctx.fillText(nextLabel, DOOR_POS.x + DOOR_POS.width * 0.5, DOOR_POS.y + 38);
     ctx.fillText(unlocked ? 'GO IN!' : 'LOCKED', DOOR_POS.x + DOOR_POS.width * 0.5, DOOR_POS.y + 56);
     ctx.restore();

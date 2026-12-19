@@ -13,8 +13,19 @@ import {
   zombieCountForStage,
 } from '../src/logic.ts';
 import { ARENA, DOOR_POS, emptyInput, MAX_STAGE, PLAYER_CFG, TABLE_POS } from '../src/types.ts';
+import { ROOM_THEMES } from '../src/rooms.ts';
 
 describe("Ivy's Keys: Confetti Heist logic", () => {
+  it('defines 20 unique named rooms including Lounge, Bathroom, Garden, and Shed', () => {
+    expect(ROOM_THEMES.length).toBe(20);
+    const names = new Set(ROOM_THEMES.map((r) => r.name));
+    expect(names.size).toBe(20);
+    expect(ROOM_THEMES[0].name).toBe('Lounge');
+    expect(ROOM_THEMES[1].name).toBe('Bathroom');
+    expect(ROOM_THEMES[2].name).toBe('Garden');
+    expect(ROOM_THEMES[3].name).toBe('Shed');
+  });
+
   it('scales mini-zombie helpers and demon HP across stages 1-20', () => {
     expect(zombieCountForStage(1)).toBe(1);
     expect(zombieCountForStage(5)).toBeGreaterThan(zombieCountForStage(1));

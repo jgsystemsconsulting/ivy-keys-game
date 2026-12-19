@@ -6,6 +6,7 @@ import {
   type GameState,
   type OutfitConfig,
 } from './types.ts';
+import { roomThemeForStage } from './rooms.ts';
 
 export interface HudCallbacks {
   onPlay: () => void;
@@ -48,6 +49,7 @@ export class GameHud {
   private pauseOverlay!: HTMLElement;
   private clearOverlay!: HTMLElement;
   private clearTitleEl!: HTMLElement;
+  private clearSubEl!: HTMLElement;
   private retryOverlay!: HTMLElement;
   private retryBtn!: HTMLButtonElement;
   private victoryOverlay!: HTMLElement;
@@ -412,11 +414,10 @@ export class GameHud {
     cCard.className = 'card';
     this.clearTitleEl = document.createElement('h2');
     this.clearTitleEl.className = 'title';
-    const cSub = document.createElement('p');
-    cSub.className = 'sub';
-    cSub.style.margin = '0';
-    cSub.textContent = 'Door unlocked! Tap or Enter for next room...';
-    cCard.append(this.clearTitleEl, cSub);
+    this.clearSubEl = document.createElement('p');
+    this.clearSubEl.className = 'sub';
+    this.clearSubEl.style.margin = '0';
+    cCard.append(this.clearTitleEl, this.clearSubEl);
     this.clearOverlay.appendChild(cCard);
 
     // Retry overlay
@@ -563,7 +564,7 @@ export class GameHud {
 
     this.heartsEl.textContent = '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(Math.max(0, maxHearts - hearts));
     this.ammoEl.textContent = ammoStr;
-    this.stageEl.textContent = `Stage ${state.stage}/${MAX_STAGE}`;
+    this.stageEl.textContent = `S${state.stage}/${MAX_STAGE} ${roomThemeForStage(state.stage).name}`;
     this.keysEl.textContent = p.hasKeys ? 'KEY! → Door' : `Demon + ${state.zombies.length}`;
     this.muteBtn.textContent = muted ? '🔇' : '🔊';
     this.pauseBtn.textContent = state.mode === 'paused' ? '▶' : '⏸';
@@ -578,7 +579,9 @@ export class GameHud {
     this.titleOverlay.classList.toggle('visible', state.mode === 'title' && !this.boothOpen);
     this.pauseOverlay.classList.toggle('visible', state.mode === 'paused' && !this.boothOpen);
     this.clearOverlay.classList.toggle('visible', state.mode === 'stage_clear' && !this.boothOpen);
-    this.clearTitleEl.textContent = `Stage ${state.stage} Cleared!`;
+    const nextRoom = state.stage < MAX_STAGE ? roomThemeForStage(state.stage + 1).name : 'Crown Room';
+    this.clearTitleEl.textContent = `${roomThemeForStage(state.stage).name} Cleared!`;
+    this.clearSubEl.textContent = `Next room: ${nextRoom}! Tap or Enter...`;
     this.retryOverlay.classList.toggle('visible', state.mode === 'retry' && !this.boothOpen);
     this.retryBtn.textContent = `Retry Stage ${state.stage}`;
     this.victoryOverlay.classList.toggle('visible', state.mode === 'victory' && !this.boothOpen);
