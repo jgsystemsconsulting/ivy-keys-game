@@ -850,10 +850,10 @@ export function stepGame(state: GameState, input: InputState, rawDt: number, rng
       }
     }
   } else {
-    let mx = (input.right ? 1 : 0) - (input.left ? 1 : 0);
-    let my = (input.down ? 1 : 0) - (input.up ? 1 : 0);
+    let mx = (input.right ? 1 : 0) - (input.left ? 1 : 0) + input.joyX;
+    let my = (input.down ? 1 : 0) - (input.up ? 1 : 0) + input.joyY;
     const len = Math.hypot(mx, my);
-    if (len > 0) {
+    if (len > 1) {
       mx /= len;
       my /= len;
     }
@@ -861,7 +861,7 @@ export function stepGame(state: GameState, input: InputState, rawDt: number, rng
     p.vy += (my * PLAYER_CFG.flySpeed - p.vy) * Math.min(1, dt * 14);
     if (input.aimX !== null && Math.abs(input.aimX - p.x) > 6) {
       p.facing = input.aimX >= p.x ? 1 : -1;
-    } else if (mx !== 0) {
+    } else if (Math.abs(mx) > 0.12) {
       p.facing = mx > 0 ? 1 : -1;
     }
   }

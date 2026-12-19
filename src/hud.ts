@@ -19,7 +19,8 @@ export interface HudCallbacks {
   onAdvance: () => void;
   onOutfitChange: (next: OutfitConfig) => void;
   onBoothOpenChange: (open: boolean) => void;
-  onTouch: (action: 'left' | 'right' | 'up' | 'down' | 'attack', active: boolean) => void;
+  onJoystick: (x: number, y: number) => void;
+  onAttackTouch: (active: boolean) => void;
 }
 
 export class GameHud {
@@ -107,8 +108,38 @@ export class GameHud {
         display: flex; align-items: center; justify-content: space-between;
         padding: 0 2%; pointer-events: none; z-index: 4;
       }
-      .fly-pad { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
-      .fly-col { display: flex; flex-direction: column; gap: 4px; }
+      .fly-pad { display: flex; align-items: center; height: 84%; gap: 6px; pointer-events: auto; }
+      .joystick {
+        position: relative;
+        height: 100%;
+        aspect-ratio: 1 / 1;
+        border-radius: 50%;
+        border: 3px solid #2f293d;
+        background: rgba(243, 240, 255, 0.94);
+        box-shadow: inset 0 3px 6px rgba(47,41,61,0.14), 0 3px 0 rgba(47,41,61,0.45);
+        touch-action: none;
+        display: flex; align-items: center; justify-content: center;
+        cursor: grab;
+      }
+      .joystick:active { cursor: grabbing; }
+      .joy-pip {
+        position: absolute; font-size: clamp(7px, 0.95vw, 12px);
+        color: rgba(47,41,61,0.42); font-weight: 900; pointer-events: none; line-height: 1;
+      }
+      .joy-pip.n { top: 6%; left: 50%; transform: translateX(-50%); }
+      .joy-pip.s { bottom: 6%; left: 50%; transform: translateX(-50%); }
+      .joy-pip.w { left: 7%; top: 50%; transform: translateY(-50%); }
+      .joy-pip.e { right: 7%; top: 50%; transform: translateY(-50%); }
+      .joy-knob {
+        width: 44%; height: 44%; border-radius: 50%;
+        border: 2.8px solid #2f293d;
+        background: radial-gradient(circle at 35% 30%, #ffffff 0%, #ffd6e7 55%, #ff8cc6 100%);
+        box-shadow: 0 2.5px 0 rgba(47,41,61,0.4);
+        pointer-events: none;
+        transition: transform 0.08s ease-out;
+        will-change: transform;
+      }
+      .joy-knob.dragging { transition: none; }
       .tbtn {
         border: 3px solid #2f293d; border-radius: 50%;
         background: rgba(255,253,246,0.94); box-shadow: 0 3px 0 rgba(47,41,61,0.45);
@@ -116,8 +147,7 @@ export class GameHud {
         cursor: pointer; touch-action: none; padding: 0;
         display: flex; align-items: center; justify-content: center;
       }
-      .tbtn.dir { width: clamp(34px, 4.4vw, 52px); height: clamp(34px, 4.4vw, 52px); font-size: clamp(14px, 1.9vw, 22px); background: #f3f0ff; }
-      .tbtn.shoot { width: clamp(56px, 6.8vw, 84px); height: clamp(56px, 6.8vw, 84px); font-size: clamp(11px, 1.3vw, 16px); background: #ffd6e7; }
+      .tbtn.shoot { height: 92%; aspect-ratio: 1 / 1; font-size: clamp(9px, 1.25vw, 15px); background: #ffd6e7; }
       .tbtn.pressed { transform: translateY(2px) scale(0.95); }
       .powers-mid { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
       .pwr-btn {
@@ -223,20 +253,20 @@ export class GameHud {
     this.floorBar = document.createElement('div');
     this.floorBar.className = 'floor-bar';
 
-    const makeHold = (label: string, cls: string, action: 'left' | 'right' | 'up' | 'down' | 'attack') => {
+    const makeShoot = () => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `tbtn ${cls}`;
-      b.textContent = label;
+      b.className = 'tbtn shoot';
+      b.textContent = 'Confetti!';
       const on = (e: Event) => {
         e.preventDefault();
         b.classList.add('pressed');
-        this.cb.onTouch(action, true);
+        this.cb.onAttackTouch(true);
       };
       const off = (e: Event) => {
         e.preventDefault();
         b.classList.remove('pressed');
-        this.cb.onTouch(action, false);
+        this.cb.onAttackTouch(false);
       };
       b.addEventListener('pointerdown', on);
       b.addEventListener('pointerup', off);
@@ -245,13 +275,72 @@ export class GameHud {
       return b;
     };
 
+    // Cute 360-degree lean toggle / thumbstick strictly below the floor line
     const flyPad = document.createElement('div');
     flyPad.className = 'fly-pad';
     flyPad.id = 'fly-pad';
-    const col = document.createElement('div');
-    col.className = 'fly-col';
-    col.append(makeHold('▲', 'dir', 'up'), makeHold('▼', 'dir', 'down'));
-    flyPad.append(makeHold('◄', 'dir', 'left'), col, makeHold('►', 'dir', 'right'));
+    const joy = document.createElement('div');
+    joy.className = 'joystick';
+    joy.setAttribute('aria-label', 'Lean joystick to fly');
+    joy.innerHTML = '<span class="joy-pip n">▲</span><span class="joy-pip s">▼</span><span class="joy-pip w">◄</span><span class="joy-pip e">►</span>';
+    const knob = document.createElement('div');
+    knob.className = 'joy-knob';
+    joy.appendChild(knob);
+
+    let activePointerId: number | null = null;
+    const resetJoy = () => {
+      activePointerId = null;
+      knob.classList.remove('dragging');
+      knob.style.transform = 'translate(0px, 0px)';
+      this.cb.onJoystick(0, 0);
+    };
+    const updateJoy = (clientX: number, clientY: number) => {
+      const rect = joy.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = rect.width * 0.32;
+      let dx = clientX - cx;
+      let dy = clientY - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR && dist > 0) {
+        dx = (dx / dist) * maxR;
+        dy = (dy / dist) * maxR;
+      }
+      knob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      const nx = maxR > 0 ? dx / maxR : 0;
+      const ny = maxR > 0 ? dy / maxR : 0;
+      const mag = Math.hypot(nx, ny);
+      if (mag < 0.14) {
+        this.cb.onJoystick(0, 0);
+      } else {
+        this.cb.onJoystick(nx, ny);
+      }
+    };
+    joy.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      activePointerId = e.pointerId;
+      try {
+        joy.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore capture failure on synthetic pointers
+      }
+      knob.classList.add('dragging');
+      updateJoy(e.clientX, e.clientY);
+    });
+    joy.addEventListener('pointermove', (e) => {
+      if (activePointerId !== e.pointerId) return;
+      e.preventDefault();
+      updateJoy(e.clientX, e.clientY);
+    });
+    const endJoy = (e: PointerEvent) => {
+      if (activePointerId !== e.pointerId) return;
+      resetJoy();
+    };
+    joy.addEventListener('pointerup', endJoy);
+    joy.addEventListener('pointercancel', endJoy);
+    window.addEventListener('blur', resetJoy);
+
+    flyPad.appendChild(joy);
 
     const powersMid = document.createElement('div');
     powersMid.className = 'powers-mid';
@@ -272,7 +361,7 @@ export class GameHud {
     const rightPad = document.createElement('div');
     rightPad.className = 'fly-pad';
     rightPad.id = 'shoot-pad';
-    rightPad.append(makeHold('Confetti!', 'shoot', 'attack'));
+    rightPad.append(makeShoot());
 
     this.floorBar.append(flyPad, powersMid, rightPad);
 

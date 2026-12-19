@@ -77,7 +77,8 @@ const renderer = new GameRenderer(canvas);
 const audio = new GameAudio();
 
 const pressed = new Set<string>();
-const touch = { left: false, right: false, up: false, down: false, attack: false };
+const joy = { x: 0, y: 0 };
+let touchAttack = false;
 let pointerDown = false;
 let pendingAttack = false;
 let aimX: number | null = null;
@@ -134,14 +135,19 @@ const hud = new GameHud(
       boothOpen = open;
       if (open) clearInputs();
     },
-    onTouch: (action, active) => {
+    onJoystick: (x, y) => {
       audio.unlock();
-      touch[action] = active;
-      if (active && action === 'attack') pendingAttack = true;
-      if (active && (action === 'left' || action === 'right')) {
+      joy.x = x;
+      joy.y = y;
+      if (Math.abs(x) > 0.14) {
         aimX = null;
         aimY = null;
       }
+    },
+    onAttackTouch: (active) => {
+      audio.unlock();
+      touchAttack = active;
+      if (active) pendingAttack = true;
     },
   },
   outfit,
@@ -149,11 +155,9 @@ const hud = new GameHud(
 
 function clearInputs(): void {
   pressed.clear();
-  touch.left = false;
-  touch.right = false;
-  touch.up = false;
-  touch.down = false;
-  touch.attack = false;
+  joy.x = 0;
+  joy.y = 0;
+  touchAttack = false;
   pointerDown = false;
   pendingAttack = false;
 }
@@ -248,11 +252,13 @@ function frame(now: number): void {
   lastTime = now;
 
   const input = emptyInput();
-  input.left = pressed.has('KeyA') || pressed.has('ArrowLeft') || touch.left;
-  input.right = pressed.has('KeyD') || pressed.has('ArrowRight') || touch.right;
-  input.up = pressed.has('KeyW') || pressed.has('ArrowUp') || touch.up;
-  input.down = pressed.has('KeyS') || pressed.has('ArrowDown') || touch.down;
-  input.attack = pointerDown || pendingAttack || touch.attack || pressed.has('KeyF');
+  input.left = pressed.has('KeyA') || pressed.has('ArrowLeft');
+  input.right = pressed.has('KeyD') || pressed.has('ArrowRight');
+  input.up = pressed.has('KeyW') || pressed.has('ArrowUp');
+  input.down = pressed.has('KeyS') || pressed.has('ArrowDown');
+  input.joyX = joy.x;
+  input.joyY = joy.y;
+  input.attack = pointerDown || pendingAttack || touchAttack || pressed.has('KeyF');
   input.aimX = aimX;
   input.aimY = aimY;
   input.shield = pendingShield;

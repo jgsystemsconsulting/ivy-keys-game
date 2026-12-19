@@ -33,6 +33,13 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     for (let i = 0; i < 80; i++) stepGame(state, { ...emptyInput(), down: true, right: true }, 0.04);
     expect(state.player.x).toBeLessThanOrEqual(ARENA.maxX);
     expect(state.player.y).toBeLessThanOrEqual(ARENA.floorY);
+
+    // Analog lean joystick vector flies diagonally smoothly
+    const startX = state.player.x;
+    const startY = state.player.y;
+    for (let i = 0; i < 20; i++) stepGame(state, { ...emptyInput(), joyX: -0.7, joyY: -0.7 }, 0.04);
+    expect(state.player.x).toBeLessThan(startX - 40);
+    expect(state.player.y).toBeLessThan(startY - 40);
   });
 
   it('fires Confetti Shooter spread and auto-reloads seamlessly', () => {

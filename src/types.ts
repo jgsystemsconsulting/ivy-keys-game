@@ -294,6 +294,8 @@ export interface InputState {
   right: boolean;
   up: boolean;
   down: boolean;
+  joyX: number;
+  joyY: number;
   attack: boolean;
   aimX: number | null;
   aimY: number | null;
@@ -310,6 +312,8 @@ export function emptyInput(): InputState {
     right: false,
     up: false,
     down: false,
+    joyX: 0,
+    joyY: 0,
     attack: false,
     aimX: null,
     aimY: null,
