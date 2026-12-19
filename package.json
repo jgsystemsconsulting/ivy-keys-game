@@ -1,0 +1,19 @@
+{
+  "name": "ivy-keys-game",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Ivy's Keys: Confetti Heist - 20-stage flying room-heist doodle game for Ivy",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5",
+    "vite-plugin-singlefile": "^2.1.0",
+    "vitest": "^2.1.8"
+  }
+}
