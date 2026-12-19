@@ -472,7 +472,14 @@ function spawnPaintSplats(state: GameState, rng: RngFn): void {
   pushEvent(state, { type: 'paint_splat' });
 }
 
-function hitPlayer(state: GameState, sourceX: number, damage: number, rng: RngFn): void {
+function hitPlayer(
+  state: GameState,
+  sourceX: number,
+  damage: number,
+  rng: RngFn,
+  knockback = true,
+  calloutText = 'OOPS!',
+): void {
   const p = state.player;
   if (p.shieldTimer > 0) {
     spawnCallout(state, 'BLOCKED!', p.x, p.y - 68, '#1098ad', 'pop', 0.65);
@@ -483,11 +490,13 @@ function hitPlayer(state: GameState, sourceX: number, damage: number, rng: RngFn
 
   p.hp = Math.max(0, p.hp - damage);
   p.invulnTimer = PLAYER_CFG.invulnDuration;
-  p.vx = (p.x >= sourceX ? 1 : -1) * 260;
-  p.vy = -120;
+  if (knockback) {
+    p.vx = (p.x >= sourceX ? 1 : -1) * 260;
+    p.vy = -120;
+  }
   state.screenShake = Math.max(state.screenShake, 7);
   spawnPoof(state, p.x, p.y, rng, 5);
-  spawnCallout(state, 'OOPS!', p.x, p.y - 68, '#e64980', 'pop', 0.65);
+  spawnCallout(state, calloutText, p.x, p.y - 68, '#e64980', 'pop', 0.65);
   pushEvent(state, { type: 'player_hit', x: p.x, y: p.y });
 
   if (p.hp <= 0) {
@@ -640,7 +649,8 @@ function updateZombies(state: GameState, dt: number, rng: RngFn): void {
 
       if (Math.hypot(p.x - z.x, p.y - (z.flying ? z.y : z.y - 36)) <= 50 && z.attackCooldown <= 0) {
         z.attackCooldown = 1.25;
-        hitPlayer(state, z.x, 20, rng);
+        // Pass-through contact: Ivy keeps moving right through zombies and loses 1 heart (no bounce back)
+        hitPlayer(state, z.x, PLAYER_CFG.heartHp, rng, false, '-1 ♥');
         if (state.mode !== 'playing') return;
       }
     }

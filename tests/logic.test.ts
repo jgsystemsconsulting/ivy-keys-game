@@ -164,6 +164,41 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     expect(state.mode).toBe('victory');
   });
 
+  it('lets Ivy fly through mini-zombies without bounce-back and loses 1 heart', () => {
+    const state = createInitialState();
+    startGame(state);
+    state.demon.aiState = 'ko';
+    state.demon.stateTimer = 10;
+    state.player.invulnTimer = 0;
+    state.zombies = [
+      {
+        id: 999,
+        x: 500,
+        y: 420,
+        vx: 0,
+        vy: 0,
+        hp: 40,
+        maxHp: 40,
+        facing: -1,
+        flying: true,
+        hitFlashTimer: 0,
+        stunTimer: 0,
+        attackCooldown: 0,
+        walkPhase: 0,
+      },
+    ];
+    state.player.x = 468;
+    state.player.y = 420;
+    const hpBefore = state.player.hp;
+
+    for (let i = 0; i < 8; i++) {
+      stepGame(state, { ...emptyInput(), right: true }, 0.04);
+    }
+
+    expect(state.player.x).toBeGreaterThan(510);
+    expect(state.player.hp).toBe(hpBefore - PLAYER_CFG.heartHp);
+  });
+
   it('retries current stage with full HP on KO', () => {
     const state = createInitialState();
     startGame(state);
