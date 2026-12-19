@@ -154,22 +154,42 @@ export default {
         return jsonResponse(request, { ok: false, error: nick.error }, 400);
       }
 
-      const maxStage = game === 'ivy-keys' ? 99999 : 99999;
+      const maxStage = 99999;
       const stage = Number.isFinite(Number(body.stage))
         ? Math.max(1, Math.min(maxStage, Math.floor(Number(body.stage))))
         : 1;
       const score = Number.isFinite(Number(body.score))
         ? Math.max(0, Math.min(999999, Math.floor(Number(body.score))))
         : 0;
+      const runId =
+        typeof body.run_id === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(body.run_id)
+          ? body.run_id
+          : null;
 
       try {
-        const inserted = await env.DB.prepare(
-          'INSERT INTO scores (game, nickname, stage, score) VALUES (?, ?, ?, ?) RETURNING id, game, nickname, stage, score, played_at',
-        )
-          .bind(game, nick.nickname, stage, score)
-          .first();
+        let inserted;
+        if (runId) {
+          inserted = await env.DB.prepare(
+            `INSERT INTO scores (game, nickname, stage, score, run_id, played_at)
+             VALUES (?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+             ON CONFLICT(run_id) WHERE run_id IS NOT NULL DO UPDATE SET
+               nickname = excluded.nickname,
+               stage = MAX(scores.stage, excluded.stage),
+               score = MAX(scores.score, excluded.score),
+               played_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')
+             RETURNING id, game, nickname, stage, score, played_at`,
+          )
+            .bind(game, nick.nickname, stage, score, runId)
+            .first();
+        } else {
+          inserted = await env.DB.prepare(
+            'INSERT INTO scores (game, nickname, stage, score) VALUES (?, ?, ?, ?) RETURNING id, game, nickname, stage, score, played_at',
+          )
+            .bind(game, nick.nickname, stage, score)
+            .first();
+        }
 
-        console.log(JSON.stringify({ event: 'score_saved', game, stage, score }));
+        console.log(JSON.stringify({ event: 'score_saved', game, stage, score, upsert: Boolean(runId) }));
         return jsonResponse(request, { ok: true, entry: inserted }, 201);
       } catch (err) {
         console.error(JSON.stringify({ event: 'scores_post_error', game, message: String(err) }));

@@ -10,12 +10,14 @@ import {
   fetchLeaderboard,
   formatPlayedAt,
   loadSavedNickname,
+  sanitizeNickname,
+  saveNickname,
   submitScore,
   type LeaderboardData,
 } from './leaderboard.ts';
 
 export interface HudCallbacks {
-  onPlay: () => void;
+  onPlay: (nickname: string) => void;
   onRetryStage: () => void;
   onRestartAll: () => void;
   onTogglePause: () => void;
@@ -38,6 +40,8 @@ export class GameHud {
   private bestStage = 1;
   private lastStage = 1;
   private lastScore = 0;
+  private playerNickname = '';
+  private currentRunId = '';
   private boothOpen = false;
   private boardOpen = false;
   private boardTab: 'top' | 'recent' = 'top';
@@ -59,6 +63,9 @@ export class GameHud {
   private pauseBtn!: HTMLButtonElement;
   private floorBar!: HTMLElement;
   private titleOverlay!: HTMLElement;
+  private titleNickInput!: HTMLInputElement;
+  private titleErrorEl!: HTMLElement;
+  private retryAutoEl!: HTMLElement;
   private pauseOverlay!: HTMLElement;
   private clearOverlay!: HTMLElement;
   private clearTitleEl!: HTMLElement;
@@ -82,6 +89,7 @@ export class GameHud {
     this.root = root;
     this.cb = callbacks;
     this.outfit = { ...initialOutfit };
+    this.playerNickname = loadSavedNickname();
     this.touchEnabled =
       typeof window !== 'undefined' &&
       ('ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0);
@@ -283,7 +291,8 @@ export class GameHud {
     this.touchBtn.type = 'button';
     this.touchBtn.className = 'chip btn';
     this.touchBtn.addEventListener('click', () => {
-      this.touchEnabled = !this.touchEnabled;
+      this.playerNickname = loadSavedNickname();
+    this.touchEnabled = !this.touchEnabled;
       this.lastKey = '';
       this.syncFloorBar();
     });
@@ -423,12 +432,34 @@ export class GameHud {
     this.titleOverlay.className = 'overlay title-pos';
     const tCard = document.createElement('div');
     tCard.className = 'card';
-    tCard.innerHTML = `<h1 class="title">Ivy's Keys: Confetti Heist!</h1><p class="sub">Fly past the goofy Demon, dodge paint splats, steal the Keys &amp; survive endless rooms!</p>`;
+    tCard.innerHTML = `<h1 class="title">Ivy's Keys: Confetti Heist!</h1><p class="sub">Enter your nickname so your score auto-saves to the leaderboard!</p>`;
+
+    const startForm = document.createElement('form');
+    startForm.className = 'board-form';
+    startForm.style.marginBottom = '4px';
+    this.titleNickInput = document.createElement('input');
+    this.titleNickInput.type = 'text';
+    this.titleNickInput.maxLength = 14;
+    this.titleNickInput.className = 'board-input';
+    this.titleNickInput.placeholder = 'Your nickname';
+    this.titleNickInput.value = this.playerNickname;
+    this.titleNickInput.setAttribute('aria-label', 'Enter your nickname to start');
     const playBtn = document.createElement('button');
-    playBtn.type = 'button';
+    playBtn.type = 'submit';
     playBtn.className = 'cta';
+    playBtn.style.margin = '0';
     playBtn.textContent = 'Play!';
-    playBtn.addEventListener('click', () => this.cb.onPlay());
+    startForm.append(this.titleNickInput, playBtn);
+    startForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.tryStartFromTitle();
+    });
+
+    this.titleErrorEl = document.createElement('div');
+    this.titleErrorEl.className = 'board-status';
+    this.titleErrorEl.style.color = '#e64980';
+
+    const tBtns = document.createElement('div');
     const tBoothBtn = document.createElement('button');
     tBoothBtn.type = 'button';
     tBoothBtn.className = 'cta alt';
@@ -439,7 +470,8 @@ export class GameHud {
     tBoardBtn.className = 'cta sec';
     tBoardBtn.textContent = 'Scores';
     tBoardBtn.addEventListener('click', () => this.toggleBoard(true));
-    tCard.append(playBtn, tBoothBtn, tBoardBtn);
+    tBtns.append(tBoothBtn, tBoardBtn);
+    tCard.append(startForm, this.titleErrorEl, tBtns);
     this.titleOverlay.appendChild(tCard);
 
     // Pause overlay
@@ -482,6 +514,9 @@ export class GameHud {
     const rCard = document.createElement('div');
     rCard.className = 'card';
     rCard.innerHTML = `<h2 class="title">Oops! Paint-tastic tussle!</h2><p class="sub">Try this room again with full hearts.</p>`;
+    this.retryAutoEl = document.createElement('div');
+    this.retryAutoEl.className = 'board-status';
+    this.retryAutoEl.style.marginBottom = '6px';
     this.retryBtn = document.createElement('button');
     this.retryBtn.type = 'button';
     this.retryBtn.className = 'cta';
@@ -494,9 +529,9 @@ export class GameHud {
     const rBoard = document.createElement('button');
     rBoard.type = 'button';
     rBoard.className = 'cta alt';
-    rBoard.textContent = 'Save Score';
+    rBoard.textContent = 'Scores';
     rBoard.addEventListener('click', () => this.toggleBoard(true));
-    rCard.append(this.retryBtn, rBoard, rStart);
+    rCard.append(this.retryAutoEl, this.retryBtn, rBoard, rStart);
     this.retryOverlay.appendChild(rCard);
 
     // Final Victory overlay
@@ -642,6 +677,30 @@ export class GameHud {
     this.syncFloorBar();
   }
 
+  public tryStartFromTitle(): boolean {
+    const clean = sanitizeNickname(this.titleNickInput.value);
+    if (!clean) {
+      this.titleErrorEl.textContent = 'Type your nickname first!';
+      this.titleNickInput.focus();
+      return false;
+    }
+    this.titleErrorEl.textContent = '';
+    this.playerNickname = clean;
+    this.titleNickInput.value = clean;
+    this.boardNickInput.value = clean;
+    saveNickname(clean);
+    this.cb.onPlay(clean);
+    return true;
+  }
+
+  public setRunContext(nickname: string, runId: string, statusText?: string): void {
+    this.playerNickname = nickname;
+    this.currentRunId = runId;
+    this.boardNickInput.value = nickname;
+    this.titleNickInput.value = nickname;
+    if (statusText !== undefined) this.retryAutoEl.textContent = statusText;
+  }
+
   public toggleBoard(force?: boolean): void {
     const next = force !== undefined ? force : !this.boardOpen;
     if (next === this.boardOpen) return;
@@ -650,9 +709,9 @@ export class GameHud {
     this.boardOverlay.classList.toggle('visible', this.boardOpen);
     this.cb.onBoardOpenChange(this.boardOpen);
     if (this.boardOpen) {
-      this.boardStatusEl.textContent = '';
+      this.boardStatusEl.textContent = this.playerNickname ? `Auto-saving as ${this.playerNickname}!` : '';
       this.boardSummaryEl.textContent = `Your run: Best Stage ${this.bestStage} · Stage ${this.lastStage} · ${this.lastScore} pts`;
-      this.boardNickInput.value = loadSavedNickname();
+      this.boardNickInput.value = this.playerNickname || loadSavedNickname();
       void this.refreshBoard();
     }
     this.syncFloorBar();
@@ -674,12 +733,14 @@ export class GameHud {
     this.boardSaveBtn.disabled = true;
     this.boardStatusEl.textContent = 'Saving...';
     const stageToSave = Math.max(this.lastStage, this.bestStage);
-    const res = await submitScore(nick, stageToSave, this.lastScore);
+    const res = await submitScore(nick, stageToSave, this.lastScore, this.currentRunId || undefined);
     this.boardSaveBtn.disabled = false;
     if (!res.ok) {
       this.boardStatusEl.textContent = res.error || 'Could not save score.';
       return;
     }
+    this.playerNickname = sanitizeNickname(nick);
+    this.titleNickInput.value = this.playerNickname;
     this.boardStatusEl.textContent = res.offline
       ? 'Saved on this device (offline)!'
       : 'Saved to the shared leaderboard!';

@@ -1,5 +1,6 @@
 import { GameAudio } from './audio.ts';
 import { GameHud } from './hud.ts';
+import { createRunId, loadSavedNickname, submitScore } from './leaderboard.ts';
 import {
   createInitialState,
   restartFromStageOne,
@@ -74,6 +75,26 @@ let outfit = loadOutfit(initialBestStage);
 let savedBest = state.bestStage;
 let boothOpen = false;
 let boardOpen = false;
+let playerNickname = loadSavedNickname();
+let currentRunId = '';
+let prevMode = state.mode;
+
+function autoSaveProgress(showRetryStatus = false): void {
+  if (!playerNickname) return;
+  if (!currentRunId) currentRunId = createRunId();
+  const stageToSave = Math.max(state.stage, state.bestStage);
+  if (showRetryStatus) hud.setRunContext(playerNickname, currentRunId, `Saving score for ${playerNickname}...`);
+  void submitScore(playerNickname, stageToSave, state.score, currentRunId).then((res) => {
+    if (!showRetryStatus) return;
+    if (!res.ok) {
+      hud.setRunContext(playerNickname, currentRunId, res.error || '');
+    } else if (res.offline) {
+      hud.setRunContext(playerNickname, currentRunId, `Auto-saved on this device for ${playerNickname}!`);
+    } else {
+      hud.setRunContext(playerNickname, currentRunId, `Auto-saved to leaderboard for ${playerNickname}!`);
+    }
+  });
+}
 const renderer = new GameRenderer(canvas);
 const audio = new GameAudio();
 
@@ -92,9 +113,13 @@ let pendingAdvance = false;
 const hud = new GameHud(
   hudRoot,
   {
-    onPlay: () => {
+    onPlay: (nickname) => {
       audio.unlock();
+      playerNickname = nickname;
+      currentRunId = createRunId();
+      hud.setRunContext(playerNickname, currentRunId, '');
       startGame(state);
+      autoSaveProgress(false);
     },
     onRetryStage: () => {
       audio.unlock();
@@ -102,7 +127,10 @@ const hud = new GameHud(
     },
     onRestartAll: () => {
       audio.unlock();
+      currentRunId = createRunId();
+      hud.setRunContext(playerNickname, currentRunId, '');
       restartFromStageOne(state);
+      autoSaveProgress(false);
     },
     onTogglePause: () => {
       audio.unlock();
@@ -186,8 +214,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (boothOpen || boardOpen) return;
   if (e.code === 'Enter') {
-    if (e.repeat) return;
-    if (state.mode === 'title') startGame(state);
+    if (e.repeat || typing) return;
+    if (state.mode === 'title') hud.tryStartFromTitle();
     else if (state.mode === 'stage_clear') pendingAdvance = true;
     else if (state.mode === 'retry') retryCurrentStage(state);
     else if (state.mode === 'victory') restartFromStageOne(state);
@@ -289,6 +317,15 @@ function frame(now: number): void {
   if (state.bestStage !== savedBest) {
     savedBest = state.bestStage;
     saveBestStage(savedBest);
+  }
+
+  if (state.mode !== prevMode) {
+    if (state.mode === 'stage_clear') {
+      autoSaveProgress(false);
+    } else if (state.mode === 'retry') {
+      autoSaveProgress(true);
+    }
+    prevMode = state.mode;
   }
 
   renderer.render(state, outfit);
