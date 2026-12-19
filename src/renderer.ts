@@ -85,61 +85,34 @@ export class GameRenderer {
   }
 
   private drawRoomBackground(ctx: CanvasRenderingContext2D, theme: RoomTheme, stage: number, time: number): void {
-    // Wall
-    ctx.fillStyle = theme.wall;
-    ctx.fillRect(0, 0, ARENA.width, ARENA.floorY);
-
-    // Notebook ruled lines + subtle vertical stripes
-    ctx.strokeStyle = theme.stripe;
-    ctx.lineWidth = 2;
-    for (let x = 80; x < ARENA.width; x += 96) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, ARENA.floorY);
-      ctx.stroke();
-    }
-    ctx.lineWidth = 1.2;
-    for (let y = 52; y < ARENA.floorY; y += 38) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(ARENA.width, y);
-      ctx.stroke();
-    }
-
-    // Soft pink notebook margin line
-    ctx.strokeStyle = 'rgba(244, 155, 180, 0.45)';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(64, 0);
-    ctx.lineTo(64, ARENA.floorY);
-    ctx.stroke();
-
-    // Cute ceiling string lights / bunting flags
-    const flagColors = ['#ffd6e7', '#fff3bf', '#d0ebff', '#d3f9d8', '#e5dbff'];
-    ctx.strokeStyle = 'rgba(47,41,61,0.3)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(100, 62);
-    ctx.quadraticCurveTo(640, 102, 1180, 62);
-    ctx.stroke();
-    for (let i = 0; i < 12; i++) {
-      const fx = 150 + i * 88;
-      const t = (fx - 100) / 1080;
-      const fy = (1 - t) * (1 - t) * 62 + 2 * (1 - t) * t * 102 + t * t * 62;
-      ctx.fillStyle = flagColors[(i + stage) % flagColors.length];
-      ctx.strokeStyle = 'rgba(47,41,61,0.45)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(fx - 14, fy);
-      ctx.lineTo(fx + 14, fy);
-      ctx.lineTo(fx, fy + 24);
-      ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
-    }
-
-    // Unique room furniture/props for every stage (Lounge, Bathroom, Garden, Shed, etc.)!
+    // Rich real-room interior (walls, tiles/planks/wainscoting, windows, furniture!)
     drawRoomDecor(ctx, stage, time);
+
+    // Festive bunting only on party rooms (Playroom, Candy Shop, Throne Room) so real rooms look authentic
+    if (stage === 8 || stage === 11 || stage === 20) {
+      const flagColors = ['#ffd6e7', '#fff3bf', '#d0ebff', '#d3f9d8', '#e5dbff'];
+      ctx.strokeStyle = 'rgba(47,41,61,0.28)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(100, 58);
+      ctx.quadraticCurveTo(640, 92, 1180, 58);
+      ctx.stroke();
+      for (let i = 0; i < 12; i++) {
+        const fx = 150 + i * 88;
+        const t = (fx - 100) / 1080;
+        const fy = (1 - t) * (1 - t) * 58 + 2 * (1 - t) * t * 92 + t * t * 58;
+        ctx.fillStyle = flagColors[(i + stage) % flagColors.length];
+        ctx.strokeStyle = 'rgba(47,41,61,0.4)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(fx - 12, fy);
+        ctx.lineTo(fx + 12, fy);
+        ctx.lineTo(fx, fy + 20);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+    }
 
     // Floor baseboard strip (bottom 144px strictly reserved for below-floor controls!)
     ctx.fillStyle = theme.floor;
