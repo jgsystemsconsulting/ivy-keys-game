@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createInitialState,
   demonMaxHpForStage,
+  demonPunchDamageForStage,
   retryCurrentStage,
   startGame,
   stepGame,
@@ -12,12 +13,11 @@ import {
   wipePaintSplats,
   zombieCountForStage,
 } from '../src/logic.ts';
-import { ARENA, DOOR_POS, emptyInput, MAX_STAGE, PLAYER_CFG, TABLE_POS } from '../src/types.ts';
-import { ROOM_THEMES } from '../src/rooms.ts';
+import { ARENA, DOOR_POS, emptyInput, PLAYER_CFG, TABLE_POS } from '../src/types.ts';
+import { ROOM_THEMES, roomThemeForStage } from '../src/rooms.ts';
 
 describe("Ivy's Keys: Confetti Heist logic", () => {
-  it('defines 100 unique named rooms including Lounge, Bathroom, Garden, and Shed', () => {
-    expect(MAX_STAGE).toBe(100);
+  it('defines 100 unique named rooms and keeps naming endless rooms past 100', () => {
     expect(ROOM_THEMES.length).toBe(100);
     const names = new Set(ROOM_THEMES.map((r) => r.name));
     expect(names.size).toBe(100);
@@ -26,15 +26,19 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     expect(ROOM_THEMES[2].name).toBe('Garden');
     expect(ROOM_THEMES[3].name).toBe('Shed');
     expect(ROOM_THEMES[99].name).toBe('Grand Throne');
+    expect(roomThemeForStage(101).name).toBe('W6 Lounge');
   });
 
-  it('scales mini-zombie helpers and caps demon HP across stages 1-100', () => {
+  it('keeps ramping mini-zombies, demon HP, and punch damage endlessly', () => {
     expect(zombieCountForStage(1)).toBe(1);
     expect(zombieCountForStage(5)).toBeGreaterThan(zombieCountForStage(1));
-    expect(zombieCountForStage(100)).toBeLessThanOrEqual(8);
+    expect(zombieCountForStage(30)).toBe(14);
     expect(demonMaxHpForStage(20)).toBe(586);
     expect(demonMaxHpForStage(100)).toBeGreaterThan(demonMaxHpForStage(20));
-    expect(demonMaxHpForStage(100)).toBeLessThanOrEqual(900);
+    expect(demonMaxHpForStage(150)).toBeGreaterThan(demonMaxHpForStage(100));
+    expect(demonPunchDamageForStage(1)).toBe(20);
+    expect(demonPunchDamageForStage(15)).toBe(40);
+    expect(demonPunchDamageForStage(30)).toBe(60);
   });
 
   it('supports free 2D flying clamped inside the room above the floor line', () => {
@@ -133,7 +137,7 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     expect(state.splats.length).toBe(0);
   });
 
-  it('steals keys from table, unlocks door, advances stage, and triggers Victory at Stage 100', () => {
+  it('steals keys from table, unlocks door, and keeps advancing endlessly past Stage 20 and Stage 100', () => {
     const state = createInitialState();
     startGame(state);
     state.demon.aiState = 'ko';
@@ -154,14 +158,17 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     stepGame(state, emptyInput(), 0.02);
     expect(state.mode).toBe('stage_clear');
 
-    // Stage 100 victory
-    state.mode = 'playing';
-    state.stage = MAX_STAGE;
-    state.player.hasKeys = true;
-    state.player.x = DOOR_POS.x + DOOR_POS.width * 0.5;
-    state.player.y = DOOR_POS.y + DOOR_POS.height * 0.5;
-    stepGame(state, emptyInput(), 0.02);
-    expect(state.mode).toBe('victory');
+    // Stage 20 and Stage 100 both keep climbing endlessly (never stop at a victory screen!)
+    for (const st of [20, 100]) {
+      state.mode = 'playing';
+      state.stage = st;
+      state.player.hasKeys = true;
+      state.player.x = DOOR_POS.x + DOOR_POS.width * 0.5;
+      state.player.y = DOOR_POS.y + DOOR_POS.height * 0.5;
+      stepGame(state, emptyInput(), 0.02);
+      expect(state.mode).toBe('stage_clear');
+      expect(state.bestStage).toBeGreaterThanOrEqual(st + 1);
+    }
   });
 
   it('lets Ivy fly through mini-zombies without bounce-back and loses 1 heart', () => {

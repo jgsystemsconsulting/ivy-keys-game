@@ -1,4 +1,4 @@
-import { ARENA, MAX_STAGE } from './types.ts';
+import { ARENA } from './types.ts';
 
 const INK = '#2f293d';
 const LINE_SOFT = 'rgba(47, 41, 61, 0.72)';
@@ -45,23 +45,28 @@ const TIER_TINTS: readonly string[] = [
   'rgba(114, 239, 221, 0.08)',
 ];
 
-export const ROOM_THEMES: readonly RoomTheme[] = Array.from({ length: MAX_STAGE }, (_, idx) => {
+export const ROOM_THEMES: readonly RoomTheme[] = Array.from({ length: 100 }, (_, idx) => {
   const stage = idx + 1;
   const tier = Math.floor(idx / 20);
   const base = BASE_ROOM_THEMES[idx % 20];
-  const name = stage === MAX_STAGE ? 'Grand Throne' : `${TIER_PREFIXES[tier] ?? ''}${base.name}`;
+  const name = stage === 100 ? 'Grand Throne' : `${TIER_PREFIXES[tier] ?? ''}${base.name}`;
   return { ...base, stage, name };
 });
 
 export function roomThemeForStage(stage: number): RoomTheme {
-  const idx = Math.max(0, Math.min(ROOM_THEMES.length - 1, Math.floor(stage) - 1));
-  return ROOM_THEMES[idx];
+  const s = Math.max(1, Math.floor(stage));
+  if (s <= ROOM_THEMES.length) {
+    return ROOM_THEMES[s - 1];
+  }
+  const wing = Math.floor((s - 1) / 20) + 1;
+  const base = BASE_ROOM_THEMES[(s - 1) % 20];
+  return { ...base, stage: s, name: `W${wing} ${base.name}` };
 }
 
 export function drawRoomDecor(ctx: CanvasRenderingContext2D, stage: number, time: number): void {
   const fy = ARENA.floorY;
-  const clamped = Math.max(1, Math.min(MAX_STAGE, Math.floor(stage)));
-  const tier = Math.floor((clamped - 1) / 20);
+  const clamped = Math.max(1, Math.floor(stage));
+  const tier = Math.floor((clamped - 1) / 20) % TIER_TINTS.length;
   const s = ((clamped - 1) % 20) + 1;
   const theme = roomThemeForStage(clamped);
 

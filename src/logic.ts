@@ -1,8 +1,8 @@
 import {
   ARENA,
-  BOOTH_STAGES,
   DEMON_CFG,
   DOOR_POS,
+  hasBoothOnStage,
   IVY_POWERS,
   MAX_STAGE,
   PAINT_COLORS,
@@ -19,15 +19,21 @@ import {
 export type RngFn = () => number;
 
 export function zombieCountForStage(stage: number): number {
-  const s = Math.max(1, Math.min(MAX_STAGE, Math.floor(stage)));
-  return Math.min(8, 1 + Math.floor((s - 1) / 2));
+  const s = Math.max(1, Math.floor(stage));
+  return Math.min(14, 1 + Math.floor((s - 1) / 2));
 }
 
 export function demonMaxHpForStage(stage: number): number {
-  const s = Math.max(1, Math.min(MAX_STAGE, Math.floor(stage)));
-  // Keep S1-S20 identical, then ramp gently up to a kid-friendly cap at S100
-  const raw = DEMON_CFG.baseHp + Math.min(s - 1, 19) * DEMON_CFG.hpPerStage + Math.max(0, s - 20) * 4;
-  return Math.min(900, raw);
+  const s = Math.max(1, Math.floor(stage));
+  // Keep S1-S20 crisp, then keep ramping forever so endless runs get tougher
+  return DEMON_CFG.baseHp + Math.min(s - 1, 19) * DEMON_CFG.hpPerStage + Math.max(0, s - 20) * 18;
+}
+
+export function demonPunchDamageForStage(stage: number): number {
+  const s = Math.max(1, Math.floor(stage));
+  if (s >= 30) return 60; // 3 hearts
+  if (s >= 15) return 40; // 2 hearts
+  return DEMON_CFG.punchDamage; // 1 heart
 }
 
 function createPlayer(): PlayerState {
@@ -72,9 +78,9 @@ function createDemon(stage: number): DemonState {
     hitFlashTimer: 0,
     punchDidHit: false,
     invisibleTimer: 0,
-    invisCooldown: Math.max(3.8, DEMON_CFG.invisCooldownBase - stage * 0.16),
-    splatCooldown: Math.max(2.6, DEMON_CFG.splatCooldownBase - stage * 0.12),
-    punchCooldown: 1.5,
+    invisCooldown: Math.max(2.0, DEMON_CFG.invisCooldownBase - stage * 0.18),
+    splatCooldown: Math.max(1.5, DEMON_CFG.splatCooldownBase - stage * 0.14),
+    punchCooldown: Math.max(0.75, 1.5 - stage * 0.025),
     bobPhase: 0,
   };
 }
@@ -167,8 +173,13 @@ function spawnPoof(state: GameState, x: number, y: number, rng: RngFn, count = 1
 
 export function spawnMiniZombie(state: GameState, index: number, total: number, rng: RngFn = Math.random): MiniZombieState {
   const spreadX = 480 + (index / Math.max(1, total - 1 || 1)) * 430;
-  const flying = state.stage >= 3 && index % 2 === 1;
-  const maxHp = 32 + Math.floor(state.stage * 5);
+  const flying =
+    state.stage >= 20
+      ? true
+      : state.stage >= 10
+        ? index % 3 !== 0
+        : state.stage >= 3 && index % 2 === 1;
+  const maxHp = 32 + Math.floor(state.stage * 6);
   const z: MiniZombieState = {
     id: nextId(state),
     x: Math.min(970, Math.max(460, spreadX + (rng() - 0.5) * 60)),
@@ -191,7 +202,7 @@ export function spawnMiniZombie(state: GameState, index: number, total: number, 
 function setupStage(state: GameState, stage: number, rng: RngFn, fullReset: boolean): void {
   state.stage = Math.max(1, Math.min(MAX_STAGE, Math.floor(stage)));
   state.bestStage = Math.max(state.bestStage, state.stage);
-  state.hasBooth = BOOTH_STAGES.includes(state.stage);
+  state.hasBooth = hasBoothOnStage(state.stage);
   state.stageClearTimer = 0;
   state.screenShake = 0;
   state.zombies = [];
@@ -204,7 +215,8 @@ function setupStage(state: GameState, stage: number, rng: RngFn, fullReset: bool
   const prevHp = state.player.hp;
   state.player = createPlayer();
   if (!fullReset) {
-    state.player.hp = Math.min(PLAYER_CFG.maxHp, prevHp + 20);
+    // Free heart refill tapers off after Stage 14 so deep survival relies on dodging & heart drops!
+    state.player.hp = state.stage < 15 ? Math.min(PLAYER_CFG.maxHp, prevHp + 20) : Math.max(20, prevHp);
   }
   state.demon = createDemon(state.stage);
 
@@ -508,7 +520,7 @@ function hitPlayer(
 function updateDemon(state: GameState, dt: number, rng: RngFn): void {
   const d = state.demon;
   const p = state.player;
-  const speed = DEMON_CFG.baseSpeed + Math.min(DEMON_CFG.maxBonusSpeed, (state.stage - 1) * DEMON_CFG.speedPerStage);
+  const speed = DEMON_CFG.baseSpeed + Math.min(240, (state.stage - 1) * 7);
 
   d.bobPhase += dt * 4.5;
   d.hitFlashTimer = Math.max(0, d.hitFlashTimer - dt);
@@ -549,7 +561,7 @@ function updateDemon(state: GameState, dt: number, rng: RngFn): void {
     d.stateTimer -= dt;
     if (!d.punchDidHit && Math.hypot(p.x - d.x, p.y - d.y) <= DEMON_CFG.punchReach) {
       d.punchDidHit = true;
-      hitPlayer(state, d.x, DEMON_CFG.punchDamage, rng);
+      hitPlayer(state, d.x, demonPunchDamageForStage(state.stage), rng);
       if (state.mode !== 'playing') return;
     }
     if (d.stateTimer <= 0) {
@@ -565,14 +577,15 @@ function updateDemon(state: GameState, dt: number, rng: RngFn): void {
       const dy = p.y - d.y;
       const len = Math.max(1, Math.hypot(dx, dy));
       const color = PAINT_COLORS[Math.floor(rng() * PAINT_COLORS.length)];
+      const globSpeed = DEMON_CFG.paintGlobSpeed + Math.min(280, (state.stage - 1) * 8);
       state.projectiles.push({
         id: nextId(state),
         from: 'demon',
         kind: 'paint',
         x: d.x + d.facing * 26,
         y: d.y - 26,
-        vx: (dx / len) * DEMON_CFG.paintGlobSpeed,
-        vy: (dy / len) * DEMON_CFG.paintGlobSpeed,
+        vx: (dx / len) * globSpeed,
+        vy: (dy / len) * globSpeed,
         damage: 0,
         color,
         rotation: 0,
@@ -596,22 +609,22 @@ function updateDemon(state: GameState, dt: number, rng: RngFn): void {
     // Demon power 1: Invisibility!
     if (d.invisCooldown <= 0 && d.invisibleTimer <= 0 && dist > 120) {
       d.invisibleTimer = DEMON_CFG.invisDuration;
-      d.invisCooldown = Math.max(4.5, DEMON_CFG.invisCooldownBase - state.stage * 0.16);
+      d.invisCooldown = Math.max(2.0, DEMON_CFG.invisCooldownBase - state.stage * 0.18);
       spawnCallout(state, 'BOO!', d.x, d.y - 96, '#8d5cf6', 'pop', 0.7);
       pushEvent(state, { type: 'demon_invis', x: d.x, y: d.y });
     }
 
     // Demon power 2: Paint Splat!
     if (d.splatCooldown <= 0 && dist > 140 && dist < 760) {
-      d.splatCooldown = Math.max(2.9, DEMON_CFG.splatCooldownBase - state.stage * 0.12);
+      d.splatCooldown = Math.max(1.5, DEMON_CFG.splatCooldownBase - state.stage * 0.14);
       d.aiState = 'splat_windup';
-      d.stateTimer = DEMON_CFG.splatWindup;
+      d.stateTimer = Math.max(0.28, DEMON_CFG.splatWindup - state.stage * 0.008);
       spawnCallout(state, 'PAINT!', d.x, d.y - 96, '#ff8cc6', 'pop', 0.65);
     } else if (d.punchCooldown <= 0 && dist <= 135) {
       // Demon power 3: Super Punch!
-      d.punchCooldown = 2.0;
+      d.punchCooldown = Math.max(0.75, 2.0 - state.stage * 0.04);
       d.aiState = 'punch_windup';
-      d.stateTimer = DEMON_CFG.punchWindup;
+      d.stateTimer = Math.max(0.28, DEMON_CFG.punchWindup - state.stage * 0.007);
     } else {
       const targetVx = (dx / Math.max(1, dist)) * speed;
       const targetVy = (dy / Math.max(1, dist)) * speed * 0.85;
@@ -626,7 +639,7 @@ function updateDemon(state: GameState, dt: number, rng: RngFn): void {
 
 function updateZombies(state: GameState, dt: number, rng: RngFn): void {
   const p = state.player;
-  const speed = 72 + Math.min(90, (state.stage - 1) * 5);
+  const speed = 72 + Math.min(190, (state.stage - 1) * 6);
 
   for (const z of state.zombies) {
     z.hitFlashTimer = Math.max(0, z.hitFlashTimer - dt);
@@ -738,17 +751,12 @@ function updateRoomGoal(state: GameState, rng: RngFn): void {
   const doorCenterX = DOOR_POS.x + DOOR_POS.width * 0.5;
   const doorCenterY = DOOR_POS.y + DOOR_POS.height * 0.5;
   if (p.hasKeys && !pickedKeysThisTick && Math.hypot(p.x - doorCenterX, p.y - doorCenterY) <= 54) {
-    state.bestStage = Math.max(state.bestStage, Math.min(MAX_STAGE, state.stage + 1));
-    if (state.stage >= MAX_STAGE) {
-      state.mode = 'victory';
-      spawnPoof(state, ARENA.width * 0.5, 240, rng, 34);
-      pushEvent(state, { type: 'victory' });
-    } else {
-      state.mode = 'stage_clear';
-      state.stageClearTimer = 2.0;
-      spawnPoof(state, doorCenterX, doorCenterY, rng, 20);
-      pushEvent(state, { type: 'stage_clear', x: doorCenterX, y: doorCenterY });
-    }
+    // Endless progression! Never stops at Stage 20 or Stage 100 — keep going up levels forever!
+    state.bestStage = Math.max(state.bestStage, state.stage + 1);
+    state.mode = 'stage_clear';
+    state.stageClearTimer = 1.8;
+    spawnPoof(state, doorCenterX, doorCenterY, rng, 20);
+    pushEvent(state, { type: 'stage_clear', x: doorCenterX, y: doorCenterY });
   }
 }
 

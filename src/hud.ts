@@ -1,6 +1,5 @@
 import {
   DRESS_OPTIONS,
-  MAX_STAGE,
   PLAYER_CFG,
   RIBBON_OPTIONS,
   type GameState,
@@ -424,7 +423,7 @@ export class GameHud {
     this.titleOverlay.className = 'overlay title-pos';
     const tCard = document.createElement('div');
     tCard.className = 'card';
-    tCard.innerHTML = `<h1 class="title">Ivy's Keys: Confetti Heist!</h1><p class="sub">Fly past the goofy Demon, dodge paint splats, steal the Keys &amp; unlock all ${MAX_STAGE} rooms!</p>`;
+    tCard.innerHTML = `<h1 class="title">Ivy's Keys: Confetti Heist!</h1><p class="sub">Fly past the goofy Demon, dodge paint splats, steal the Keys &amp; survive endless rooms!</p>`;
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
     playBtn.className = 'cta';
@@ -505,7 +504,7 @@ export class GameHud {
     this.victoryOverlay.className = 'overlay';
     const vCard = document.createElement('div');
     vCard.className = 'card';
-    vCard.innerHTML = `<h2 class="title">YOU BEAT STAGE ${MAX_STAGE}!</h2><p class="sub">All ${MAX_STAGE} keys stolen! Ivy Sparkle rules every room!</p>`;
+    vCard.innerHTML = `<h2 class="title">AWESOME RUN!</h2><p class="sub">Save your stage &amp; score to the leaderboard!</p>`;
     const vPlay = document.createElement('button');
     vPlay.type = 'button';
     vPlay.className = 'cta';
@@ -812,7 +811,7 @@ export class GameHud {
 
     this.heartsEl.textContent = '♥'.repeat(Math.max(0, hearts)) + '♡'.repeat(Math.max(0, maxHearts - hearts));
     this.ammoEl.textContent = ammoStr;
-    this.stageEl.textContent = `S${state.stage}/${MAX_STAGE} ${roomThemeForStage(state.stage).name}`;
+    this.stageEl.textContent = `Stage ${state.stage} · ${roomThemeForStage(state.stage).name}`;
     this.keysEl.textContent = p.hasKeys ? 'KEY! → Door' : `Demon + ${state.zombies.length}`;
     this.muteBtn.textContent = muted ? '🔇' : '🔊';
     this.pauseBtn.textContent = state.mode === 'paused' ? '▶' : '⏸';
@@ -828,7 +827,7 @@ export class GameHud {
     this.titleOverlay.classList.toggle('visible', state.mode === 'title' && noModal);
     this.pauseOverlay.classList.toggle('visible', state.mode === 'paused' && noModal);
     this.clearOverlay.classList.toggle('visible', state.mode === 'stage_clear' && noModal);
-    const nextRoom = state.stage < MAX_STAGE ? roomThemeForStage(state.stage + 1).name : 'Crown Room';
+    const nextRoom = roomThemeForStage(state.stage + 1).name;
     this.clearTitleEl.textContent = `${roomThemeForStage(state.stage).name} Cleared!`;
     this.clearSubEl.textContent = `Next room: ${nextRoom}! Tap or Enter...`;
     this.retryOverlay.classList.toggle('visible', state.mode === 'retry' && noModal);

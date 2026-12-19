@@ -114,7 +114,7 @@ export async function submitScore(rawNickname: string, stage: number, score: num
     return { ok: false, error: 'Type a nickname first!' };
   }
   saveNickname(nickname);
-  const safeStage = Math.max(1, Math.min(100, Math.floor(stage)));
+  const safeStage = Math.max(1, Math.min(99999, Math.floor(stage)));
   const safeScore = Math.max(0, Math.min(999999, Math.floor(score)));
 
   try {

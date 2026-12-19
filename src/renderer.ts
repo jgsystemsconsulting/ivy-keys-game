@@ -4,7 +4,6 @@ import {
   DEFAULT_OUTFIT,
   DOOR_POS,
   DRESS_OPTIONS,
-  MAX_STAGE,
   RIBBON_OPTIONS,
   TABLE_POS,
   type CalloutState,
@@ -88,9 +87,9 @@ export class GameRenderer {
     // Rich real-room interior (walls, tiles/planks/wainscoting, windows, furniture!)
     drawRoomDecor(ctx, stage, time);
 
-    // Festive bunting only on party rooms (Playroom, Candy Shop, Throne Room, Stage 100)
+    // Festive bunting on party rooms (Playroom, Candy Shop, Throne Room, every 100th stage)
     const baseRoom = ((stage - 1) % 20) + 1;
-    if (baseRoom === 8 || baseRoom === 11 || baseRoom === 20 || stage === MAX_STAGE) {
+    if (baseRoom === 8 || baseRoom === 11 || baseRoom === 20 || stage % 100 === 0) {
       const flagColors = ['#ffd6e7', '#fff3bf', '#d0ebff', '#d3f9d8', '#e5dbff'];
       ctx.strokeStyle = 'rgba(47,41,61,0.28)';
       ctx.lineWidth = 2;
@@ -238,7 +237,7 @@ export class GameRenderer {
     ctx.fillStyle = INK;
     ctx.font = `900 12px ${FONT}`;
     ctx.textAlign = 'center';
-    const nextLabel = state.stage >= MAX_STAGE ? 'CROWN!' : roomThemeForStage(state.stage + 1).name.toUpperCase();
+    const nextLabel = roomThemeForStage(state.stage + 1).name.toUpperCase();
     ctx.fillText(nextLabel, DOOR_POS.x + DOOR_POS.width * 0.5, DOOR_POS.y + 38, DOOR_POS.width - 10);
     ctx.fillText(unlocked ? 'GO IN!' : 'LOCKED', DOOR_POS.x + DOOR_POS.width * 0.5, DOOR_POS.y + 56);
     ctx.restore();

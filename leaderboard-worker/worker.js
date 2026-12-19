@@ -154,7 +154,7 @@ export default {
         return jsonResponse(request, { ok: false, error: nick.error }, 400);
       }
 
-      const maxStage = game === 'ivy-keys' ? 100 : 999;
+      const maxStage = game === 'ivy-keys' ? 99999 : 99999;
       const stage = Number.isFinite(Number(body.stage))
         ? Math.max(1, Math.min(maxStage, Math.floor(Number(body.stage))))
         : 1;
