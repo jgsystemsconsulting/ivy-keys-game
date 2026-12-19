@@ -13,7 +13,7 @@ import {
   wipePaintSplats,
   zombieCountForStage,
 } from '../src/logic.ts';
-import { ARENA, DOOR_POS, emptyInput, PLAYER_CFG, TABLE_POS } from '../src/types.ts';
+import { ARENA, DOOR_POS, emptyInput, PLAYER_CFG } from '../src/types.ts';
 import { ROOM_THEMES, roomThemeForStage } from '../src/rooms.ts';
 
 describe("Ivy's Keys: Confetti Heist logic", () => {
@@ -144,9 +144,9 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     state.demon.stateTimer = 10;
     state.zombies = [];
 
-    // Fly to table keys -> unlocks door (distinct two-beat heist!)
-    state.player.x = TABLE_POS.x + TABLE_POS.width * 0.5;
-    state.player.y = TABLE_POS.y - 20;
+    // Fly to keys placed around the room -> unlocks door (distinct two-beat heist!)
+    state.player.x = state.keyX;
+    state.player.y = state.keyY;
     stepGame(state, emptyInput(), 0.02);
     expect(state.player.hasKeys).toBe(true);
     expect(state.mode).toBe('playing');
@@ -169,6 +169,20 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
       expect(state.mode).toBe('stage_clear');
       expect(state.bestStage).toBeGreaterThanOrEqual(st + 1);
     }
+  });
+
+  it('places keys around the room away from Ivy spawn and the exit door', () => {
+    const state = createInitialState();
+    const seen = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      startGame(state, () => ((i * 37) % 100) / 100);
+      expect(state.keyX).toBeGreaterThanOrEqual(ARENA.minX + 120);
+      expect(state.keyX).toBeLessThanOrEqual(DOOR_POS.x - 160);
+      expect(state.keyY).toBeGreaterThanOrEqual(ARENA.minY + 68);
+      expect(state.keyY).toBeLessThanOrEqual(ARENA.floorY - 68);
+      seen.add(`${Math.round(state.keyX / 40)},${Math.round(state.keyY / 40)}`);
+    }
+    expect(seen.size).toBeGreaterThan(2);
   });
 
   it('lets Ivy fly through mini-zombies without bounce-back and loses 1 heart', () => {

@@ -254,17 +254,23 @@ export class GameRenderer {
     ctx.fillRect(TABLE_POS.x + TABLE_POS.width - 22, TABLE_POS.y + 16, 12, TABLE_POS.height - 16);
     ctx.strokeRect(TABLE_POS.x + TABLE_POS.width - 22, TABLE_POS.y + 16, 12, TABLE_POS.height - 16);
 
-    // Golden Keys sitting on top of the table (until Ivy steals them!)
+    // Golden Keys placed around the room (must fetch before exiting through the door!)
     if (!state.player.hasKeys) {
-      const kx = TABLE_POS.x + TABLE_POS.width * 0.5;
-      const ky = TABLE_POS.y - 24 + Math.sin(state.time * 5) * 5;
-      this.drawGlow(ctx, kx, ky, 28, 'rgba(255, 224, 102, 0.55)');
-      this.drawKeyIcon(ctx, kx - 10, ky - 4, 0.85);
-      this.drawKeyIcon(ctx, kx + 10, ky + 4, 0.85);
+      const kx = state.keyX;
+      const ky = state.keyY + Math.sin(state.time * 5) * 6;
+      const pulse = 28 + Math.sin(state.time * 6) * 5;
+      this.drawGlow(ctx, kx, ky, pulse, 'rgba(255, 224, 102, 0.65)');
+      ctx.strokeStyle = 'rgba(255, 209, 102, 0.8)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(kx, ky, pulse * 0.82, 0, Math.PI * 2);
+      ctx.stroke();
+      this.drawKeyIcon(ctx, kx - 10, ky - 4, 0.9);
+      this.drawKeyIcon(ctx, kx + 10, ky + 4, 0.9);
       ctx.fillStyle = '#d9480f';
-      ctx.font = `900 12px ${FONT}`;
+      ctx.font = `900 13px ${FONT}`;
       ctx.textAlign = 'center';
-      ctx.fillText('KEYS!', kx, ky - 26);
+      ctx.fillText('KEYS!', kx, ky - 28);
     }
     ctx.restore();
   }

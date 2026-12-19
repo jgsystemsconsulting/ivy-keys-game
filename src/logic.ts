@@ -85,6 +85,25 @@ function createDemon(stage: number): DemonState {
   };
 }
 
+const KEY_SPOTS: ReadonlyArray<readonly [number, number]> = [
+  [580, 178], // high center
+  [335, 205], // high left
+  [915, 208], // high right
+  [650, 325], // mid center
+  [470, 492], // low center-left
+  [825, 488], // low center-right
+  [960, 365], // mid right
+  [380, 290], // upper-mid left
+];
+
+function pickKeySpot(stage: number, rng: RngFn): { x: number; y: number } {
+  const idx = Math.floor(rng() * KEY_SPOTS.length);
+  const [bx, by] = KEY_SPOTS[(idx + stage) % KEY_SPOTS.length];
+  const x = Math.max(ARENA.minX + 120, Math.min(DOOR_POS.x - 160, bx + (rng() - 0.5) * 44));
+  const y = Math.max(ARENA.minY + 68, Math.min(ARENA.floorY - 68, by + (rng() - 0.5) * 28));
+  return { x, y };
+}
+
 export function createInitialState(bestStage = 1): GameState {
   const safeBest = Number.isFinite(bestStage) ? Math.max(1, Math.min(MAX_STAGE, Math.floor(bestStage))) : 1;
   return {
@@ -97,6 +116,8 @@ export function createInitialState(bestStage = 1): GameState {
     stageClearTimer: 0,
     screenShake: 0,
     hasBooth: true,
+    keyX: TABLE_POS.x + TABLE_POS.width * 0.5,
+    keyY: TABLE_POS.y - 24,
     nextId: 1,
     player: createPlayer(),
     demon: createDemon(1),
@@ -219,6 +240,9 @@ function setupStage(state: GameState, stage: number, rng: RngFn, fullReset: bool
     state.player.hp = state.stage < 15 ? Math.min(PLAYER_CFG.maxHp, prevHp + 20) : Math.max(20, prevHp);
   }
   state.demon = createDemon(state.stage);
+  const spot = pickKeySpot(state.stage, rng);
+  state.keyX = spot.x;
+  state.keyY = spot.y;
 
   const count = zombieCountForStage(state.stage);
   for (let i = 0; i < count; i++) {
@@ -733,8 +757,8 @@ function updateProjectiles(state: GameState, dt: number, rng: RngFn): void {
 
 function updateRoomGoal(state: GameState, rng: RngFn): void {
   const p = state.player;
-  const keyCenterX = TABLE_POS.x + TABLE_POS.width * 0.5;
-  const keyCenterY = TABLE_POS.y - 24;
+  const keyCenterX = state.keyX;
+  const keyCenterY = state.keyY;
 
   let pickedKeysThisTick = false;
   if (!p.hasKeys && Math.hypot(p.x - keyCenterX, p.y - keyCenterY) <= 52) {

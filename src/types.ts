@@ -340,6 +340,8 @@ export interface GameState {
   stageClearTimer: number;
   screenShake: number;
   hasBooth: boolean;
+  keyX: number;
+  keyY: number;
   nextId: number;
   player: PlayerState;
   demon: DemonState;
