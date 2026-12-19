@@ -111,6 +111,7 @@ export function createInitialState(bestStage = 1): GameState {
     time: 0,
     stage: 1,
     bestStage: safeBest,
+    retriesLeft: 1,
     keysCollected: 0,
     score: 0,
     stageClearTimer: 0,
@@ -256,13 +257,20 @@ function setupStage(state: GameState, stage: number, rng: RngFn, fullReset: bool
 export function startGame(state: GameState, rng: RngFn = Math.random): void {
   state.keysCollected = 0;
   state.score = 0;
+  state.retriesLeft = 1;
   state.events = [];
   setupStage(state, 1, rng, true);
 }
 
 export function retryCurrentStage(state: GameState, rng: RngFn = Math.random): void {
   state.events = [];
-  setupStage(state, state.stage, rng, true);
+  if (state.retriesLeft > 0) {
+    state.retriesLeft -= 1;
+    setupStage(state, state.stage, rng, true);
+  } else {
+    // No retries left: must start again from Stage 1!
+    startGame(state, rng);
+  }
 }
 
 export function restartFromStageOne(state: GameState, rng: RngFn = Math.random): void {

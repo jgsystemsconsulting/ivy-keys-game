@@ -220,15 +220,27 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     expect(state.player.hp).toBe(hpBefore - PLAYER_CFG.heartHp);
   });
 
-  it('retries current stage with full HP on KO', () => {
+  it('gives exactly 1 retry per run, then restarts at Stage 1 on second KO', () => {
     const state = createInitialState();
     startGame(state);
+    expect(state.retriesLeft).toBe(1);
     state.stage = 4;
+    state.player.hp = 0;
+    state.mode = 'retry';
+    // First retry stays on Stage 4 and uses up the 1 retry
+    retryCurrentStage(state);
+    expect(state.mode).toBe('playing');
+    expect(state.stage).toBe(4);
+    expect(state.retriesLeft).toBe(0);
+    expect(state.player.hp).toBe(PLAYER_CFG.maxHp);
+
+    // Dying again with 0 retries resets back to Stage 1 with 1 fresh retry
     state.player.hp = 0;
     state.mode = 'retry';
     retryCurrentStage(state);
     expect(state.mode).toBe('playing');
-    expect(state.stage).toBe(4);
+    expect(state.stage).toBe(1);
+    expect(state.retriesLeft).toBe(1);
     expect(state.player.hp).toBe(PLAYER_CFG.maxHp);
   });
 });

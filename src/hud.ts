@@ -71,7 +71,10 @@ export class GameHud {
   private clearTitleEl!: HTMLElement;
   private clearSubEl!: HTMLElement;
   private retryOverlay!: HTMLElement;
+  private retryTitleEl!: HTMLElement;
+  private retrySubEl!: HTMLElement;
   private retryBtn!: HTMLButtonElement;
+  private retryStartBtn!: HTMLButtonElement;
   private victoryOverlay!: HTMLElement;
   private boothOverlay!: HTMLElement;
   private boothBodyEl!: HTMLElement;
@@ -513,7 +516,10 @@ export class GameHud {
     this.retryOverlay.className = 'overlay';
     const rCard = document.createElement('div');
     rCard.className = 'card';
-    rCard.innerHTML = `<h2 class="title">Oops! Paint-tastic tussle!</h2><p class="sub">Try this room again with full hearts.</p>`;
+    this.retryTitleEl = document.createElement('h2');
+    this.retryTitleEl.className = 'title';
+    this.retrySubEl = document.createElement('p');
+    this.retrySubEl.className = 'sub';
     this.retryAutoEl = document.createElement('div');
     this.retryAutoEl.className = 'board-status';
     this.retryAutoEl.style.marginBottom = '6px';
@@ -521,17 +527,17 @@ export class GameHud {
     this.retryBtn.type = 'button';
     this.retryBtn.className = 'cta';
     this.retryBtn.addEventListener('click', () => this.cb.onRetryStage());
-    const rStart = document.createElement('button');
-    rStart.type = 'button';
-    rStart.className = 'cta sec';
-    rStart.textContent = 'Stage 1';
-    rStart.addEventListener('click', () => this.cb.onRestartAll());
+    this.retryStartBtn = document.createElement('button');
+    this.retryStartBtn.type = 'button';
+    this.retryStartBtn.className = 'cta sec';
+    this.retryStartBtn.textContent = 'Stage 1';
+    this.retryStartBtn.addEventListener('click', () => this.cb.onRestartAll());
     const rBoard = document.createElement('button');
     rBoard.type = 'button';
     rBoard.className = 'cta alt';
     rBoard.textContent = 'Scores';
     rBoard.addEventListener('click', () => this.toggleBoard(true));
-    rCard.append(this.retryAutoEl, this.retryBtn, rBoard, rStart);
+    rCard.append(this.retryTitleEl, this.retrySubEl, this.retryAutoEl, this.retryBtn, this.retryStartBtn, rBoard);
     this.retryOverlay.appendChild(rCard);
 
     // Final Victory overlay
@@ -863,7 +869,7 @@ export class GameHud {
     const ammoStr = p.confettiReloadTimer > 0 ? 'Reload...' : `Confetti ${p.confettiAmmo}/${PLAYER_CFG.confettiClip}`;
 
     const key = [
-      state.mode, hearts, state.stage, state.bestStage, state.score, p.hasKeys ? 1 : 0, ammoStr,
+      state.mode, hearts, state.stage, state.bestStage, state.score, state.retriesLeft, p.hasKeys ? 1 : 0, ammoStr,
       shCd, p.shieldTimer > 0 ? 1 : 0, blCd, pnCd, muted ? 1 : 0, this.boothOpen ? 1 : 0,
       this.boardOpen ? 1 : 0, this.touchEnabled ? 1 : 0, state.zombies.length,
     ].join('|');
@@ -892,7 +898,20 @@ export class GameHud {
     this.clearTitleEl.textContent = `${roomThemeForStage(state.stage).name} Cleared!`;
     this.clearSubEl.textContent = `Next room: ${nextRoom}! Tap or Enter...`;
     this.retryOverlay.classList.toggle('visible', state.mode === 'retry' && noModal);
-    this.retryBtn.textContent = `Retry Stage ${state.stage}`;
+    if (state.retriesLeft > 0) {
+      this.retryTitleEl.textContent = 'Oops! Paint-tastic tussle!';
+      this.retrySubEl.textContent = 'You have 1 retry left! Next KO restarts at Stage 1.';
+      this.retryBtn.style.display = '';
+      this.retryBtn.textContent = `Retry Stage ${state.stage} (1 left)`;
+      this.retryStartBtn.className = 'cta sec';
+      this.retryStartBtn.textContent = 'Stage 1';
+    } else {
+      this.retryTitleEl.textContent = 'Run Over!';
+      this.retrySubEl.textContent = 'No retries left — start again from Stage 1!';
+      this.retryBtn.style.display = 'none';
+      this.retryStartBtn.className = 'cta';
+      this.retryStartBtn.textContent = 'Start Again (Stage 1)';
+    }
     this.victoryOverlay.classList.toggle('visible', state.mode === 'victory' && noModal);
     this.boothOverlay.classList.toggle('visible', this.boothOpen);
     this.boardOverlay.classList.toggle('visible', this.boardOpen);

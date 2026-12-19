@@ -123,7 +123,14 @@ const hud = new GameHud(
     },
     onRetryStage: () => {
       audio.unlock();
-      retryCurrentStage(state);
+      if (state.retriesLeft > 0) {
+        retryCurrentStage(state);
+      } else {
+        currentRunId = createRunId();
+        hud.setRunContext(playerNickname, currentRunId, '');
+        restartFromStageOne(state);
+        autoSaveProgress(false);
+      }
     },
     onRestartAll: () => {
       audio.unlock();
@@ -217,7 +224,16 @@ window.addEventListener('keydown', (e) => {
     if (e.repeat || typing) return;
     if (state.mode === 'title') hud.tryStartFromTitle();
     else if (state.mode === 'stage_clear') pendingAdvance = true;
-    else if (state.mode === 'retry') retryCurrentStage(state);
+    else if (state.mode === 'retry') {
+      if (state.retriesLeft > 0) {
+        retryCurrentStage(state);
+      } else {
+        currentRunId = createRunId();
+        hud.setRunContext(playerNickname, currentRunId, '');
+        restartFromStageOne(state);
+        autoSaveProgress(false);
+      }
+    }
     else if (state.mode === 'victory') restartFromStageOne(state);
     return;
   }

@@ -335,6 +335,7 @@ export interface GameState {
   time: number;
   stage: number;
   bestStage: number;
+  retriesLeft: number;
   keysCollected: number;
   score: number;
   stageClearTimer: number;
