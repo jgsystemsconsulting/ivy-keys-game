@@ -24,7 +24,10 @@ export function zombieCountForStage(stage: number): number {
 }
 
 export function demonMaxHpForStage(stage: number): number {
-  return DEMON_CFG.baseHp + Math.max(0, stage - 1) * DEMON_CFG.hpPerStage;
+  const s = Math.max(1, Math.min(MAX_STAGE, Math.floor(stage)));
+  // Keep S1-S20 identical, then ramp gently up to a kid-friendly cap at S100
+  const raw = DEMON_CFG.baseHp + Math.min(s - 1, 19) * DEMON_CFG.hpPerStage + Math.max(0, s - 20) * 4;
+  return Math.min(900, raw);
 }
 
 function createPlayer(): PlayerState {

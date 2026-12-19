@@ -372,7 +372,7 @@ export class GameHud {
     this.titleOverlay.className = 'overlay title-pos';
     const tCard = document.createElement('div');
     tCard.className = 'card';
-    tCard.innerHTML = `<h1 class="title">Ivy's Keys: Confetti Heist!</h1><p class="sub">Fly past the goofy Demon, dodge paint splats, steal the Keys &amp; unlock all 20 rooms!</p>`;
+    tCard.innerHTML = `<h1 class="title">Ivy's Keys: Confetti Heist!</h1><p class="sub">Fly past the goofy Demon, dodge paint splats, steal the Keys &amp; unlock all ${MAX_STAGE} rooms!</p>`;
     const playBtn = document.createElement('button');
     playBtn.type = 'button';
     playBtn.className = 'cta';
@@ -438,12 +438,12 @@ export class GameHud {
     rCard.append(this.retryBtn, rStart);
     this.retryOverlay.appendChild(rCard);
 
-    // Stage 20 Victory overlay
+    // Final Victory overlay
     this.victoryOverlay = document.createElement('div');
     this.victoryOverlay.className = 'overlay';
     const vCard = document.createElement('div');
     vCard.className = 'card';
-    vCard.innerHTML = `<h2 class="title">YOU BEAT STAGE 20!</h2><p class="sub">All 20 keys stolen! Ivy Sparkle rules every room!</p>`;
+    vCard.innerHTML = `<h2 class="title">YOU BEAT STAGE ${MAX_STAGE}!</h2><p class="sub">All ${MAX_STAGE} keys stolen! Ivy Sparkle rules every room!</p>`;
     const vPlay = document.createElement('button');
     vPlay.type = 'button';
     vPlay.className = 'cta';

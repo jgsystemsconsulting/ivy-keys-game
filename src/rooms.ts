@@ -1,4 +1,4 @@
-import { ARENA } from './types.ts';
+import { ARENA, MAX_STAGE } from './types.ts';
 
 const INK = '#2f293d';
 const LINE_SOFT = 'rgba(47, 41, 61, 0.72)';
@@ -13,7 +13,7 @@ export interface RoomTheme {
   readonly floorDark: string;
 }
 
-export const ROOM_THEMES: readonly RoomTheme[] = [
+export const BASE_ROOM_THEMES: readonly RoomTheme[] = [
   { stage: 1, name: 'Lounge', wall: '#fff5eb', stripe: 'rgba(235, 190, 155, 0.25)', floor: '#d3f9d8', floorDark: '#8ce99a' },
   { stage: 2, name: 'Bathroom', wall: '#e4f7ff', stripe: 'rgba(116, 192, 252, 0.3)', floor: '#c3fae8', floorDark: '#63e6be' },
   { stage: 3, name: 'Garden', wall: '#d9f2ff', stripe: 'rgba(116, 198, 157, 0.16)', floor: '#b7e4c7', floorDark: '#74c69d' },
@@ -36,6 +36,23 @@ export const ROOM_THEMES: readonly RoomTheme[] = [
   { stage: 20, name: 'Throne Room', wall: '#fff0f7', stripe: 'rgba(255, 209, 102, 0.26)', floor: '#ffe082', floorDark: '#fcc419' },
 ];
 
+const TIER_PREFIXES: readonly string[] = ['', 'Sunny ', 'Magic ', 'Royal ', 'Rainbow '];
+const TIER_TINTS: readonly string[] = [
+  '',
+  'rgba(255, 224, 120, 0.08)',
+  'rgba(190, 165, 255, 0.09)',
+  'rgba(255, 180, 210, 0.09)',
+  'rgba(114, 239, 221, 0.08)',
+];
+
+export const ROOM_THEMES: readonly RoomTheme[] = Array.from({ length: MAX_STAGE }, (_, idx) => {
+  const stage = idx + 1;
+  const tier = Math.floor(idx / 20);
+  const base = BASE_ROOM_THEMES[idx % 20];
+  const name = stage === MAX_STAGE ? 'Grand Throne' : `${TIER_PREFIXES[tier] ?? ''}${base.name}`;
+  return { ...base, stage, name };
+});
+
 export function roomThemeForStage(stage: number): RoomTheme {
   const idx = Math.max(0, Math.min(ROOM_THEMES.length - 1, Math.floor(stage) - 1));
   return ROOM_THEMES[idx];
@@ -43,8 +60,10 @@ export function roomThemeForStage(stage: number): RoomTheme {
 
 export function drawRoomDecor(ctx: CanvasRenderingContext2D, stage: number, time: number): void {
   const fy = ARENA.floorY;
-  const s = Math.max(1, Math.min(20, Math.floor(stage)));
-  const theme = roomThemeForStage(s);
+  const clamped = Math.max(1, Math.min(MAX_STAGE, Math.floor(stage)));
+  const tier = Math.floor((clamped - 1) / 20);
+  const s = ((clamped - 1) % 20) + 1;
+  const theme = roomThemeForStage(clamped);
 
   ctx.save();
   ctx.lineJoin = 'round';
@@ -143,6 +162,13 @@ export function drawRoomDecor(ctx: CanvasRenderingContext2D, stage: number, time
     ctx.moveTo(0, fy - 14);
     ctx.lineTo(ARENA.width, fy - 14);
     ctx.stroke();
+  }
+
+  // Subtle tier lighting tint for floors 2-5 (S21-S100) so higher wings feel distinct
+  const tierTint = TIER_TINTS[tier] ?? '';
+  if (tierTint) {
+    ctx.fillStyle = tierTint;
+    ctx.fillRect(0, 0, ARENA.width, fy);
   }
 
   ctx.restore();

@@ -47,7 +47,7 @@ export const ARENA = {
   floorY: 576, // Bottom 144px (20%) strictly reserved for below-floor touch controls!
 } as const;
 
-export const MAX_STAGE = 20;
+export const MAX_STAGE = 100;
 
 export const PLAYER_CFG = {
   flySpeed: 370,
@@ -105,7 +105,10 @@ export const DEMON_CFG = {
   paintGlobSpeed: 490,
 } as const;
 
-export const BOOTH_STAGES: readonly number[] = [1, 4, 8, 12, 16];
+export const BOOTH_STAGES: readonly number[] = [
+  1,
+  ...Array.from({ length: Math.floor(MAX_STAGE / 4) }, (_, i) => (i + 1) * 4),
+];
 
 export const PAINT_COLORS = ['#ff99c8', '#72efdd', '#ffd166', '#b197fc', '#a5d8ff'] as const;
 

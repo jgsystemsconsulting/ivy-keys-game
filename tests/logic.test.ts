@@ -16,21 +16,25 @@ import { ARENA, DOOR_POS, emptyInput, MAX_STAGE, PLAYER_CFG, TABLE_POS } from '.
 import { ROOM_THEMES } from '../src/rooms.ts';
 
 describe("Ivy's Keys: Confetti Heist logic", () => {
-  it('defines 20 unique named rooms including Lounge, Bathroom, Garden, and Shed', () => {
-    expect(ROOM_THEMES.length).toBe(20);
+  it('defines 100 unique named rooms including Lounge, Bathroom, Garden, and Shed', () => {
+    expect(MAX_STAGE).toBe(100);
+    expect(ROOM_THEMES.length).toBe(100);
     const names = new Set(ROOM_THEMES.map((r) => r.name));
-    expect(names.size).toBe(20);
+    expect(names.size).toBe(100);
     expect(ROOM_THEMES[0].name).toBe('Lounge');
     expect(ROOM_THEMES[1].name).toBe('Bathroom');
     expect(ROOM_THEMES[2].name).toBe('Garden');
     expect(ROOM_THEMES[3].name).toBe('Shed');
+    expect(ROOM_THEMES[99].name).toBe('Grand Throne');
   });
 
-  it('scales mini-zombie helpers and demon HP across stages 1-20', () => {
+  it('scales mini-zombie helpers and caps demon HP across stages 1-100', () => {
     expect(zombieCountForStage(1)).toBe(1);
     expect(zombieCountForStage(5)).toBeGreaterThan(zombieCountForStage(1));
-    expect(zombieCountForStage(20)).toBeLessThanOrEqual(8);
-    expect(demonMaxHpForStage(20)).toBeGreaterThan(demonMaxHpForStage(1));
+    expect(zombieCountForStage(100)).toBeLessThanOrEqual(8);
+    expect(demonMaxHpForStage(20)).toBe(586);
+    expect(demonMaxHpForStage(100)).toBeGreaterThan(demonMaxHpForStage(20));
+    expect(demonMaxHpForStage(100)).toBeLessThanOrEqual(900);
   });
 
   it('supports free 2D flying clamped inside the room above the floor line', () => {
@@ -129,7 +133,7 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     expect(state.splats.length).toBe(0);
   });
 
-  it('steals keys from table, unlocks door, advances stage, and triggers Victory at Stage 20', () => {
+  it('steals keys from table, unlocks door, advances stage, and triggers Victory at Stage 100', () => {
     const state = createInitialState();
     startGame(state);
     state.demon.aiState = 'ko';
@@ -150,7 +154,7 @@ describe("Ivy's Keys: Confetti Heist logic", () => {
     stepGame(state, emptyInput(), 0.02);
     expect(state.mode).toBe('stage_clear');
 
-    // Stage 20 victory
+    // Stage 100 victory
     state.mode = 'playing';
     state.stage = MAX_STAGE;
     state.player.hasKeys = true;
